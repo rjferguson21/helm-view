@@ -6,9 +6,17 @@ import ManifestViewer from './components/ManifestViewer'
 
 const RENDER_DEBOUNCE_MS = 300
 
+const OVERRIDES_SEED = `# Override values layered on top of the Values tab,
+# like \`helm template -f values.yaml -f overrides.yaml\`.
+`
+
+type EditorTab = 'values' | 'overrides'
+
 export default function App() {
   const [chart, setChart] = useState<ChartInfo | null>(null)
   const [values, setValues] = useState<string | null>(null)
+  const [overrides, setOverrides] = useState<string>(OVERRIDES_SEED)
+  const [tab, setTab] = useState<EditorTab>('values')
   const [manifests, setManifests] = useState<Manifest[]>([])
   const [error, setError] = useState<RenderError | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -24,11 +32,11 @@ export default function App() {
       .catch((e) => setError({ message: String(e) }))
   }, [])
 
-  const doRender = useCallback(async (vals: string) => {
+  const doRender = useCallback(async (vals: string, ovr: string) => {
     const mySeq = ++seq.current
     setRendering(true)
     try {
-      const res = await renderChart(vals)
+      const res = await renderChart(vals, ovr)
       if (mySeq !== seq.current) return // stale response
       setError(res.error)
       if (!res.error) {
@@ -43,9 +51,9 @@ export default function App() {
 
   useEffect(() => {
     if (values === null) return
-    const t = setTimeout(() => doRender(values), RENDER_DEBOUNCE_MS)
+    const t = setTimeout(() => doRender(values, overrides), RENDER_DEBOUNCE_MS)
     return () => clearTimeout(t)
-  }, [values, doRender])
+  }, [values, overrides, doRender])
 
   const selected = manifests.find((m) => m.id === selectedId) ?? null
 
@@ -70,7 +78,30 @@ export default function App() {
       )}
       <main className="split">
         <section className="pane editor-pane">
-          {values !== null && <ValuesEditor value={values} onChange={setValues} />}
+          <div className="editor-tabs" role="tablist">
+            <button
+              role="tab"
+              aria-selected={tab === 'values'}
+              className={`editor-tab ${tab === 'values' ? 'active' : ''}`}
+              data-testid="tab-values"
+              onClick={() => setTab('values')}
+            >
+              Values
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'overrides'}
+              className={`editor-tab ${tab === 'overrides' ? 'active' : ''}`}
+              data-testid="tab-overrides"
+              onClick={() => setTab('overrides')}
+            >
+              Overrides
+            </button>
+          </div>
+          {values !== null && tab === 'values' && (
+            <ValuesEditor value={values} onChange={setValues} />
+          )}
+          {tab === 'overrides' && <ValuesEditor value={overrides} onChange={setOverrides} />}
         </section>
         <section className="pane manifests-pane">
           <ManifestList manifests={manifests} selectedId={selectedId} onSelect={setSelectedId} />

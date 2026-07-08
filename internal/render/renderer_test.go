@@ -17,7 +17,7 @@ func kinds(ms []Manifest) []string {
 
 func TestRenderDefaults(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("")
+	ms, rerr := r.Render("", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -36,7 +36,7 @@ func TestRenderDefaults(t *testing.T) {
 
 func TestRenderValueOverride(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("replicaCount: 5\n")
+	ms, rerr := r.Render("replicaCount: 5\n", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -47,7 +47,7 @@ func TestRenderValueOverride(t *testing.T) {
 
 func TestRenderConditionalManifest(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("configmap:\n  enabled: true\n")
+	ms, rerr := r.Render("configmap:\n  enabled: true\n", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -60,9 +60,43 @@ func TestRenderConditionalManifest(t *testing.T) {
 	}
 }
 
+func TestRenderOverridesWinOverValues(t *testing.T) {
+	r := New(chartPath)
+	ms, rerr := r.Render("replicaCount: 5\n", "replicaCount: 9\n")
+	if rerr != nil {
+		t.Fatalf("render failed: %v", rerr)
+	}
+	if !strings.Contains(ms[0].YAML, "replicas: 9") {
+		t.Fatalf("expected overrides to win (replicas: 9) in:\n%s", ms[0].YAML)
+	}
+}
+
+func TestRenderOverridesDeepMerge(t *testing.T) {
+	r := New(chartPath)
+	// Override only image.tag; image.repository from base values must survive.
+	ms, rerr := r.Render("", "image:\n  tag: \"2.0\"\n")
+	if rerr != nil {
+		t.Fatalf("render failed: %v", rerr)
+	}
+	if !strings.Contains(ms[0].YAML, `image: "nginx:2.0"`) {
+		t.Fatalf("expected deep-merged image nginx:2.0 in:\n%s", ms[0].YAML)
+	}
+}
+
+func TestRenderBadOverridesYAML(t *testing.T) {
+	r := New(chartPath)
+	_, rerr := r.Render("", "replicaCount: [unclosed\n")
+	if rerr == nil {
+		t.Fatal("expected a render error for bad overrides YAML")
+	}
+	if !strings.Contains(rerr.Message, "parsing overrides") {
+		t.Fatalf("unexpected error message: %s", rerr.Message)
+	}
+}
+
 func TestRenderBadValuesYAML(t *testing.T) {
 	r := New(chartPath)
-	_, rerr := r.Render("replicaCount: [unclosed\n")
+	_, rerr := r.Render("replicaCount: [unclosed\n", "")
 	if rerr == nil {
 		t.Fatal("expected a render error for bad YAML")
 	}
@@ -74,7 +108,7 @@ func TestRenderBadValuesYAML(t *testing.T) {
 func TestRenderTemplateError(t *testing.T) {
 	r := New(chartPath)
 	// image.tag rendered via required-style failure: nil pointer into missing map key
-	_, rerr := r.Render("image: 42\n")
+	_, rerr := r.Render("image: 42\n", "")
 	if rerr == nil {
 		t.Fatal("expected a render error for broken template input")
 	}

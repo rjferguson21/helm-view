@@ -85,17 +85,24 @@ func (r *Renderer) Info(seedValuesFile string) (*ChartInfo, error) {
 }
 
 // Render loads the chart from disk and renders it with valuesYAML merged over
-// the chart defaults, mirroring `helm template -f <values>`.
-func (r *Renderer) Render(valuesYAML string) ([]Manifest, *Error) {
+// the chart defaults and overridesYAML merged on top of that, mirroring
+// `helm template -f <values> -f <overrides>`.
+func (r *Renderer) Render(valuesYAML, overridesYAML string) ([]Manifest, *Error) {
 	chrt, err := loader.Load(r.ChartPath)
 	if err != nil {
 		return nil, &Error{Message: fmt.Sprintf("loading chart: %v", err)}
 	}
 
-	userVals, err := chartutil.ReadValues([]byte(valuesYAML))
+	baseVals, err := chartutil.ReadValues([]byte(valuesYAML))
 	if err != nil {
 		return nil, &Error{Message: fmt.Sprintf("parsing values: %v", err)}
 	}
+	overrideVals, err := chartutil.ReadValues([]byte(overridesYAML))
+	if err != nil {
+		return nil, &Error{Message: fmt.Sprintf("parsing overrides: %v", err)}
+	}
+	// Later files win in helm; CoalesceTables gives dst (overrides) precedence.
+	userVals := chartutil.CoalesceTables(overrideVals, baseVals)
 
 	if err := chartutil.ProcessDependencies(chrt, userVals); err != nil {
 		return nil, &Error{Message: fmt.Sprintf("processing dependencies: %v", err)}

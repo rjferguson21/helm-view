@@ -30,6 +30,29 @@ test('editing values re-renders the manifest list', async ({ page }) => {
   await expect(viewer.getByText('ConfigMap/release-name-config')).toBeVisible()
 })
 
+test('override values layer on top of the default values', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+  await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
+
+  // Switch to the Overrides tab and enable the configmap there, leaving the
+  // Values tab (where configmap.enabled is false) untouched.
+  await page.getByTestId('tab-overrides').click()
+  const editor = page.getByTestId('values-editor')
+  await expect(editor.locator('.monaco-editor')).toBeVisible()
+  await editor.locator('.monaco-editor').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('configmap:\n  enabled: true')
+
+  // The override wins over the base values and the ConfigMap renders.
+  await expect(page.getByTestId(CONFIGMAP_ROW)).toBeVisible()
+  await expect(page.getByText('3 manifests')).toBeVisible()
+
+  // Values tab content is unchanged.
+  await page.getByTestId('tab-values').click()
+  await expect(editor.getByText('enabled: false')).toBeVisible()
+})
+
 test('invalid values show an error and keep the last good render', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()

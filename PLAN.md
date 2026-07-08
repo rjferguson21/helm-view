@@ -140,7 +140,7 @@ helm-view/
 
 * `monaco-yaml` + `values.schema.json` for values completion/validation in-editor.
 * Changed/added/removed manifest highlighting between renders.
-* Multiple values files / layered overrides (mirroring `-f a.yaml -f b.yaml`).
+* ~~Multiple values files / layered overrides (mirroring `-f a.yaml -f b.yaml`)~~ — done: Overrides editor tab layered over the Values tab.
 * Optional `helm template` diff export.
 
 ## Key Risks & Decisions
