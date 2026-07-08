@@ -1,0 +1,24 @@
+version: "3"
+
+tasks:
+  build:
+    desc: Build the frontend and the single helm-view binary
+    cmds:
+      - cd web && npm run build
+      - go build -o bin/helm-view ./cmd/helm-view
+
+  test:
+    desc: Run Go unit tests
+    cmds:
+      - go test ./...
+
+  e2e:
+    desc: Run Playwright end-to-end tests (builds frontend + binary)
+    cmds:
+      - cd web && npm run build && npx playwright test
+
+  dev:
+    desc: Run the Go API (port 8080) and Vite dev server together
+    cmds:
+      - go run ./cmd/helm-view --port 8080 {{.CHART | default "testdata/simple-chart"}} &
+      - cd web && npm run dev

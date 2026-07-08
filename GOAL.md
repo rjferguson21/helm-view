@@ -1,0 +1,1 @@
+* My goal is to have a passing e2e playright test that navigates to the app, makes a changes to the values and observes the change from the rendered manifests.

@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test'
+
+const DEPLOYMENT_ROW = 'manifest-deployment//release-name-app'
+const CONFIGMAP_ROW = 'manifest-configmap//release-name-config'
+
+test('editing values re-renders the manifest list', async ({ page }) => {
+  await page.goto('/')
+
+  // Initial render: Deployment + Service, no ConfigMap (configmap.enabled: false).
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+  await expect(page.getByTestId('manifest-service//release-name-app')).toBeVisible()
+  await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
+  await expect(page.getByText('2 manifests')).toBeVisible()
+
+  // Edit the values: flip configmap.enabled from false to true in the Monaco
+  // editor by double-clicking the word "false" and typing over the selection.
+  const editor = page.getByTestId('values-editor')
+  await expect(editor.locator('.monaco-editor')).toBeVisible()
+  await editor.getByText('false', { exact: true }).dblclick()
+  await page.keyboard.type('true')
+
+  // The rendered manifests update: a ConfigMap appears after the debounce.
+  await expect(page.getByTestId(CONFIGMAP_ROW)).toBeVisible()
+  await expect(page.getByText('3 manifests')).toBeVisible()
+
+  // Clicking the new manifest opens the YAML preview.
+  await page.getByTestId(CONFIGMAP_ROW).click()
+  const viewer = page.getByTestId('manifest-viewer')
+  await expect(viewer).toBeVisible()
+  await expect(viewer.getByText('ConfigMap/release-name-config')).toBeVisible()
+})
+
+test('invalid values show an error and keep the last good render', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+
+  const editor = page.getByTestId('values-editor')
+  // "@" cannot start a YAML token, so `port: @@` is a guaranteed parse error.
+  await editor.getByText('80', { exact: true }).dblclick()
+  await page.keyboard.type('@@')
+
+  await expect(page.getByTestId('error-banner')).toBeVisible()
+  await expect(page.getByTestId('error-banner')).toContainText('parsing values')
+  // Last good render stays on screen.
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+})

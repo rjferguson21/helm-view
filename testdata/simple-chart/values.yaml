@@ -1,0 +1,15 @@
+# Number of replicas for the deployment
+replicaCount: 1
+
+image:
+  repository: nginx
+  tag: "1.27"
+
+service:
+  port: 80
+
+configmap:
+  # Set to true to render an extra ConfigMap
+  enabled: false
+  data:
+    hello: world

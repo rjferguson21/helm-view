@@ -1,0 +1,163 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #1e1e1e;
+  color: #ddd;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: #252526;
+  border-bottom: 1px solid #333;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.chart-info {
+  color: #999;
+  font-size: 0.85rem;
+}
+
+.status {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: #7cb87c;
+}
+
+.status.rendering {
+  color: #c9a94a;
+}
+
+.error-banner {
+  padding: 0.5rem 1rem;
+  background: #5a1d1d;
+  color: #f0baba;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 1;
+  min-height: 0;
+}
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor-pane {
+  border-right: 1px solid #333;
+}
+
+.values-editor {
+  height: 100%;
+}
+
+.manifests-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.manifest-list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 0.5rem;
+}
+
+.empty {
+  color: #888;
+  padding: 1rem;
+}
+
+.kind-header {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888;
+  padding: 0.5rem 0.5rem 0.25rem;
+}
+
+.count {
+  background: #333;
+  border-radius: 8px;
+  padding: 0 6px;
+  font-size: 0.7rem;
+}
+
+.manifest-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: #ddd;
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.manifest-row:hover {
+  background: #2a2d2e;
+}
+
+.manifest-row.selected {
+  background: #094771;
+}
+
+.manifest-ns {
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.manifest-viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #333;
+}
+
+.viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  background: #252526;
+  font-size: 0.85rem;
+}
+
+.viewer-source {
+  color: #888;
+}
+
+.close {
+  background: none;
+  border: none;
+  color: #aaa;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
