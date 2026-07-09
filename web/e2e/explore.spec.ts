@@ -129,34 +129,8 @@ test('affected manifests pulse when a values change touches them', async ({ page
   await page.keyboard.type('configmap:\n  enabled: true')
   const configmap = page.getByTestId(CONFIGMAP_ROW)
   await expect(configmap).toBeVisible()
-  await expect(configmap).toHaveClass(/added/)
+  await expect(configmap).toHaveClass(/pulse/)
   await expect(deployment).not.toHaveClass(/pulse/)
-})
-
-test('added resources fade in and removed resources fade out', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
-
-  // Add the configmap via overrides: the new row fades in.
-  await page.getByTestId('tab-overrides').click()
-  const editor = page.getByTestId('values-editor')
-  await editor.locator('.monaco-editor').click()
-  await page.keyboard.press('Control+End')
-  await page.keyboard.type('configmap:\n  enabled: true')
-  const configmap = page.getByTestId(CONFIGMAP_ROW)
-  await expect(configmap).toBeVisible()
-  await expect(configmap).toHaveClass(/added/)
-
-  // Flip it back off: the live row is replaced by a fading ghost.
-  await editor.locator('.view-lines').getByText('true', { exact: true }).dblclick()
-  await page.keyboard.type('false')
-  const ghost = page.getByTestId(`ghost-${CONFIGMAP_ROW.replace('manifest-', '')}`)
-  await expect(ghost).toHaveClass(/ghost/)
-  await expect(configmap).not.toBeVisible()
-
-  // The ghost is dropped from the list once the fade completes.
-  await expect(ghost).toBeHidden({ timeout: 5000 })
-  await expect(page.getByText('2 manifests')).toBeVisible()
 })
 
 test('invalid values show an error and keep the last good render', async ({ page }) => {

@@ -139,7 +139,7 @@ helm-view/
 ### M4 — Stretch
 
 * `monaco-yaml` + `values.schema.json` for values completion/validation in-editor.
-* ~~Changed/added/removed manifest highlighting between renders~~ — done: added manifests fade in, changed manifests pulse, removed manifests fade out as ghost rows.
+* Changed/added/removed manifest highlighting between renders — partially done: changed/added manifests pulse in the list; removed manifests are not yet indicated.
 * ~~Multiple values files / layered overrides (mirroring `-f a.yaml -f b.yaml`)~~ — done: Overrides editor tab layered over the Values tab.
 * Optional `helm template` diff export.
 

@@ -34,17 +34,13 @@ export default function App() {
   const [error, setError] = useState<RenderError | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [rendering, setRendering] = useState(false)
-  // Diff of the latest render vs the previous one: added manifests fade in,
-  // changed ones pulse, removed ones linger as fading ghosts. gen retriggers
-  // animations when the same manifest is affected again.
-  const [highlight, setHighlight] = useState<{
-    added: Set<string>
-    changed: Set<string>
-    gen: number
-  }>({ added: new Set(), changed: new Set(), gen: 0 })
-  const [ghosts, setGhosts] = useState<Manifest[]>([])
-  const prevManifests = useRef<Map<string, Manifest> | null>(null)
-  const ghostTimer = useRef<number | undefined>(undefined)
+  // Manifests whose content changed in the latest render; gen retriggers the
+  // pulse animation when the same manifest changes again.
+  const [highlight, setHighlight] = useState<{ ids: Set<string>; gen: number }>({
+    ids: new Set(),
+    gen: 0,
+  })
+  const prevYaml = useRef<Map<string, string> | null>(null)
   const seq = useRef(0)
 
   useEffect(() => {
@@ -79,28 +75,15 @@ export default function App() {
       setError(res.error)
       if (!res.error) {
         setManifests(res.manifests) // keep last good render on error
-        const prev = prevManifests.current
+        const prev = prevYaml.current
         if (prev) {
-          const added = new Set<string>()
           const changed = new Set<string>()
-          const liveIds = new Set<string>()
           for (const m of res.manifests) {
-            liveIds.add(m.id)
-            const old = prev.get(m.id)
-            if (!old) added.add(m.id)
-            else if (old.yaml !== m.yaml) changed.add(m.id)
+            if (prev.get(m.id) !== m.yaml) changed.add(m.id) // changed or newly added
           }
-          if (added.size > 0 || changed.size > 0) {
-            setHighlight((h) => ({ added, changed, gen: h.gen + 1 }))
-          }
-          const removed = [...prev.values()].filter((m) => !liveIds.has(m.id))
-          setGhosts(removed)
-          window.clearTimeout(ghostTimer.current)
-          if (removed.length > 0) {
-            ghostTimer.current = window.setTimeout(() => setGhosts([]), 1400)
-          }
+          if (changed.size > 0) setHighlight((h) => ({ ids: changed, gen: h.gen + 1 }))
         }
-        prevManifests.current = new Map(res.manifests.map((m) => [m.id, m]))
+        prevYaml.current = new Map(res.manifests.map((m) => [m.id, m.yaml]))
       }
     } catch (e) {
       if (mySeq === seq.current) setError({ message: String(e) })
@@ -173,11 +156,9 @@ export default function App() {
         <section className="pane manifests-pane">
           <ManifestList
             manifests={manifests}
-            ghosts={ghosts}
             selectedId={selectedId}
             onSelect={setSelectedId}
-            addedIds={highlight.added}
-            changedIds={highlight.changed}
+            highlightIds={highlight.ids}
             highlightGen={highlight.gen}
           />
           {selected && <ManifestViewer manifest={selected} onClose={() => setSelectedId(null)} />}
