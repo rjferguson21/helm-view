@@ -4,9 +4,17 @@ interface Props {
   manifests: Manifest[]
   selectedId: string | null
   onSelect: (id: string) => void
+  highlightIds: Set<string>
+  highlightGen: number
 }
 
-export default function ManifestList({ manifests, selectedId, onSelect }: Props) {
+export default function ManifestList({
+  manifests,
+  selectedId,
+  onSelect,
+  highlightIds,
+  highlightGen,
+}: Props) {
   const byKind = new Map<string, Manifest[]>()
   for (const m of manifests) {
     const group = byKind.get(m.kind) ?? []
@@ -22,18 +30,23 @@ export default function ManifestList({ manifests, selectedId, onSelect }: Props)
           <div className="kind-header">
             {kind} <span className="count">{items.length}</span>
           </div>
-          {items.map((m) => (
-            <button
-              key={m.id}
-              className={`manifest-row ${m.id === selectedId ? 'selected' : ''}`}
-              data-testid={`manifest-${m.id}`}
-              onClick={() => onSelect(m.id)}
-              title={m.source}
-            >
-              <span className="manifest-name">{m.name}</span>
-              {m.namespace && <span className="manifest-ns">{m.namespace}</span>}
-            </button>
-          ))}
+          {items.map((m) => {
+            const pulsing = highlightIds.has(m.id)
+            return (
+              <button
+                // A new key remounts the row so the pulse animation replays
+                // when the same manifest changes across consecutive renders.
+                key={pulsing ? `${m.id}@${highlightGen}` : m.id}
+                className={`manifest-row ${m.id === selectedId ? 'selected' : ''} ${pulsing ? 'pulse' : ''}`}
+                data-testid={`manifest-${m.id}`}
+                onClick={() => onSelect(m.id)}
+                title={m.source}
+              >
+                <span className="manifest-name">{m.name}</span>
+                {m.namespace && <span className="manifest-ns">{m.namespace}</span>}
+              </button>
+            )
+          })}
         </div>
       ))}
     </div>

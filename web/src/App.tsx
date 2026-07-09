@@ -34,6 +34,13 @@ export default function App() {
   const [error, setError] = useState<RenderError | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [rendering, setRendering] = useState(false)
+  // Manifests whose content changed in the latest render; gen retriggers the
+  // pulse animation when the same manifest changes again.
+  const [highlight, setHighlight] = useState<{ ids: Set<string>; gen: number }>({
+    ids: new Set(),
+    gen: 0,
+  })
+  const prevYaml = useRef<Map<string, string> | null>(null)
   const seq = useRef(0)
 
   useEffect(() => {
@@ -68,6 +75,15 @@ export default function App() {
       setError(res.error)
       if (!res.error) {
         setManifests(res.manifests) // keep last good render on error
+        const prev = prevYaml.current
+        if (prev) {
+          const changed = new Set<string>()
+          for (const m of res.manifests) {
+            if (prev.get(m.id) !== m.yaml) changed.add(m.id) // changed or newly added
+          }
+          if (changed.size > 0) setHighlight((h) => ({ ids: changed, gen: h.gen + 1 }))
+        }
+        prevYaml.current = new Map(res.manifests.map((m) => [m.id, m.yaml]))
       }
     } catch (e) {
       if (mySeq === seq.current) setError({ message: String(e) })
@@ -138,7 +154,13 @@ export default function App() {
           {tab === 'settings' && <ValuesEditor value={settings} onChange={setSettings} />}
         </section>
         <section className="pane manifests-pane">
-          <ManifestList manifests={manifests} selectedId={selectedId} onSelect={setSelectedId} />
+          <ManifestList
+            manifests={manifests}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            highlightIds={highlight.ids}
+            highlightGen={highlight.gen}
+          />
           {selected && <ManifestViewer manifest={selected} onClose={() => setSelectedId(null)} />}
         </section>
       </main>

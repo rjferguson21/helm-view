@@ -99,6 +99,36 @@ test('settings tab gates capability-dependent manifests via apiVersions', async 
   await expect(page.getByTestId(VIRTUALSERVICE_ROW)).toBeVisible()
 })
 
+test('affected manifests pulse when a values change touches them', async ({ page }) => {
+  await page.goto('/')
+  const deployment = page.getByTestId(DEPLOYMENT_ROW)
+  const service = page.getByTestId('manifest-service//release-name-app')
+  await expect(deployment).toBeVisible()
+
+  // The initial render must not pulse anything.
+  await expect(deployment).not.toHaveClass(/pulse/)
+  await expect(service).not.toHaveClass(/pulse/)
+
+  // replicaCount only affects the Deployment (scope to .view-lines so the
+  // Monaco line-number gutter's "1" is not matched).
+  const editor = page.getByTestId('values-editor')
+  await editor.locator('.view-lines').getByText('1', { exact: true }).dblclick()
+  await page.keyboard.type('3')
+
+  await expect(deployment).toHaveClass(/pulse/)
+  await expect(service).not.toHaveClass(/pulse/)
+
+  // A manifest gated in by the change pulses too (it is newly added).
+  await page.getByTestId('tab-overrides').click()
+  await editor.locator('.monaco-editor').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('configmap:\n  enabled: true')
+  const configmap = page.getByTestId(CONFIGMAP_ROW)
+  await expect(configmap).toBeVisible()
+  await expect(configmap).toHaveClass(/pulse/)
+  await expect(deployment).not.toHaveClass(/pulse/)
+})
+
 test('invalid values show an error and keep the last good render', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
