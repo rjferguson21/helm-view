@@ -12,7 +12,8 @@ test('loads a chart from a .tgz file and renders it entirely in the browser', as
 }) => {
   test.setTimeout(120_000) // first load fetches and instantiates the WASM module
 
-  await page.goto('/')
+  // Relative so it works under subpath hosting (e.g. GitHub Pages /helm-view/).
+  await page.goto('./')
 
   // No API server: the app falls back to the drop zone.
   await expect(page.getByTestId('chart-drop-zone')).toBeVisible()
