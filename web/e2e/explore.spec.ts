@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 
 const DEPLOYMENT_ROW = 'manifest-deployment//release-name-app'
 const CONFIGMAP_ROW = 'manifest-configmap//release-name-config'
+const VIRTUALSERVICE_ROW = 'manifest-virtualservice//release-name-vs'
 
 test('editing values re-renders the manifest list', async ({ page }) => {
   await page.goto('/')
@@ -71,11 +72,31 @@ test('override values are cached across page reloads', async ({ page }) => {
   await expect(editor.getByText('enabled: true')).toBeVisible()
 
   // Reset clears the cache: the ConfigMap disappears and stays gone on reload.
-  await page.getByTestId('reset-overrides').click()
+  await page.getByTestId('reset-tab').click()
   await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
   await page.reload()
   await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
   await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
+})
+
+test('settings tab gates capability-dependent manifests via apiVersions', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+  // The VirtualService template is gated on .Capabilities.APIVersions.
+  await expect(page.getByTestId(VIRTUALSERVICE_ROW)).not.toBeVisible()
+
+  await page.getByTestId('tab-settings').click()
+  const editor = page.getByTestId('values-editor')
+  await editor.locator('.monaco-editor').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('apiVersions:\n  - networking.istio.io/v1')
+
+  await expect(page.getByTestId(VIRTUALSERVICE_ROW)).toBeVisible()
+  await expect(page.getByText('3 manifests')).toBeVisible()
+
+  // Settings are cached across reloads like overrides.
+  await page.reload()
+  await expect(page.getByTestId(VIRTUALSERVICE_ROW)).toBeVisible()
 })
 
 test('invalid values show an error and keep the last good render', async ({ page }) => {

@@ -84,10 +84,41 @@ func (r *Renderer) Info(seedValuesFile string) (*ChartInfo, error) {
 	}, nil
 }
 
+// Options mirror helm template flags and are supplied as a YAML document.
+type Options struct {
+	ReleaseName string   `json:"releaseName"`
+	Namespace   string   `json:"namespace"`
+	KubeVersion string   `json:"kubeVersion"`
+	APIVersions []string `json:"apiVersions"`
+}
+
+func parseOptions(settingsYAML string) (Options, *Error) {
+	var o Options
+	if strings.TrimSpace(settingsYAML) == "" {
+		return o, nil
+	}
+	if err := yaml.Unmarshal([]byte(settingsYAML), &o); err != nil {
+		return o, &Error{Message: fmt.Sprintf("parsing settings: %v", err)}
+	}
+	return o, nil
+}
+
 // Render loads the chart from disk and renders it with valuesYAML merged over
 // the chart defaults and overridesYAML merged on top of that, mirroring
-// `helm template -f <values> -f <overrides>`.
-func (r *Renderer) Render(valuesYAML, overridesYAML string) ([]Manifest, *Error) {
+// `helm template -f <values> -f <overrides>`. settingsYAML supplies template
+// flags (see Options); empty fields fall back to the Renderer defaults.
+func (r *Renderer) Render(valuesYAML, overridesYAML, settingsYAML string) ([]Manifest, *Error) {
+	opts, perr := parseOptions(settingsYAML)
+	if perr != nil {
+		return nil, perr
+	}
+	if opts.ReleaseName == "" {
+		opts.ReleaseName = r.ReleaseName
+	}
+	if opts.Namespace == "" {
+		opts.Namespace = r.Namespace
+	}
+
 	chrt, err := loader.Load(r.ChartPath)
 	if err != nil {
 		return nil, &Error{Message: fmt.Sprintf("loading chart: %v", err)}
@@ -108,13 +139,25 @@ func (r *Renderer) Render(valuesYAML, overridesYAML string) ([]Manifest, *Error)
 		return nil, &Error{Message: fmt.Sprintf("processing dependencies: %v", err)}
 	}
 
-	opts := chartutil.ReleaseOptions{
-		Name:      r.ReleaseName,
-		Namespace: r.Namespace,
+	relOpts := chartutil.ReleaseOptions{
+		Name:      opts.ReleaseName,
+		Namespace: opts.Namespace,
 		Revision:  1,
 		IsInstall: true,
 	}
-	renderVals, err := chartutil.ToRenderValues(chrt, userVals, opts, chartutil.DefaultCapabilities.Copy())
+	caps := chartutil.DefaultCapabilities.Copy()
+	if opts.KubeVersion != "" {
+		kv, err := chartutil.ParseKubeVersion(opts.KubeVersion)
+		if err != nil {
+			return nil, &Error{Message: fmt.Sprintf("parsing settings: invalid kubeVersion %q: %v", opts.KubeVersion, err)}
+		}
+		caps.KubeVersion = *kv
+	}
+	if len(opts.APIVersions) > 0 {
+		// Mirrors helm template --api-versions: extends the default set.
+		caps.APIVersions = append(caps.APIVersions, opts.APIVersions...)
+	}
+	renderVals, err := chartutil.ToRenderValues(chrt, userVals, relOpts, caps)
 	if err != nil {
 		// Covers values.schema.json violations, among others.
 		return nil, &Error{Message: err.Error()}

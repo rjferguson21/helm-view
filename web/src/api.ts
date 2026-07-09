@@ -31,11 +31,15 @@ export async function fetchChart(): Promise<ChartInfo> {
   return res.json()
 }
 
-export async function renderChart(values: string, overrides: string): Promise<RenderResponse> {
+export async function renderChart(
+  values: string,
+  overrides: string,
+  settings: string,
+): Promise<RenderResponse> {
   const res = await fetch('/api/render', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values, overrides }),
+    body: JSON.stringify({ values, overrides, settings }),
   })
   if (!res.ok) throw new Error(`POST /api/render: ${res.status}`)
   return res.json()

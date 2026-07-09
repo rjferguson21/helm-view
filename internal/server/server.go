@@ -36,6 +36,7 @@ func (s *Server) handleChart(w http.ResponseWriter, r *http.Request) {
 type renderRequest struct {
 	Values    string `json:"values"`
 	Overrides string `json:"overrides"`
+	Settings  string `json:"settings"`
 }
 
 type renderResponse struct {
@@ -49,7 +50,7 @@ func (s *Server) handleRender(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON body: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	manifests, renderErr := s.Renderer.Render(req.Values, req.Overrides)
+	manifests, renderErr := s.Renderer.Render(req.Values, req.Overrides, req.Settings)
 	if manifests == nil {
 		manifests = []render.Manifest{}
 	}

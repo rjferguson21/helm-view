@@ -10,15 +10,25 @@ const OVERRIDES_SEED = `# Override values layered on top of the Values tab,
 # like \`helm template -f values.yaml -f overrides.yaml\`.
 `
 
-type EditorTab = 'values' | 'overrides'
+const SETTINGS_SEED = `# helm template settings, applied like helm template flags:
+#
+# releaseName: my-release        # helm template <release-name>
+# namespace: my-namespace        # --namespace
+# kubeVersion: "1.33"            # --kube-version
+# apiVersions:                   # --api-versions (extends .Capabilities.APIVersions)
+#   - networking.istio.io/v1
+`
 
-// Overrides are cached per chart so they survive page reloads.
-const overridesKey = (chartPath: string) => `helm-view:overrides:${chartPath}`
+type EditorTab = 'values' | 'overrides' | 'settings'
+
+// Overrides and settings are cached per chart so they survive page reloads.
+const cacheKey = (doc: EditorTab, chartPath: string) => `helm-view:${doc}:${chartPath}`
 
 export default function App() {
   const [chart, setChart] = useState<ChartInfo | null>(null)
   const [values, setValues] = useState<string | null>(null)
   const [overrides, setOverrides] = useState<string>(OVERRIDES_SEED)
+  const [settings, setSettings] = useState<string>(SETTINGS_SEED)
   const [tab, setTab] = useState<EditorTab>('values')
   const [manifests, setManifests] = useState<Manifest[]>([])
   const [error, setError] = useState<RenderError | null>(null)
@@ -31,22 +41,29 @@ export default function App() {
       .then((info) => {
         setChart(info)
         setValues(info.defaultValues)
-        const cached = localStorage.getItem(overridesKey(info.path))
-        if (cached !== null) setOverrides(cached)
+        const cachedOverrides = localStorage.getItem(cacheKey('overrides', info.path))
+        if (cachedOverrides !== null) setOverrides(cachedOverrides)
+        const cachedSettings = localStorage.getItem(cacheKey('settings', info.path))
+        if (cachedSettings !== null) setSettings(cachedSettings)
       })
       .catch((e) => setError({ message: String(e) }))
   }, [])
 
   useEffect(() => {
     if (!chart) return
-    localStorage.setItem(overridesKey(chart.path), overrides)
+    localStorage.setItem(cacheKey('overrides', chart.path), overrides)
   }, [chart, overrides])
 
-  const doRender = useCallback(async (vals: string, ovr: string) => {
+  useEffect(() => {
+    if (!chart) return
+    localStorage.setItem(cacheKey('settings', chart.path), settings)
+  }, [chart, settings])
+
+  const doRender = useCallback(async (vals: string, ovr: string, cfg: string) => {
     const mySeq = ++seq.current
     setRendering(true)
     try {
-      const res = await renderChart(vals, ovr)
+      const res = await renderChart(vals, ovr, cfg)
       if (mySeq !== seq.current) return // stale response
       setError(res.error)
       if (!res.error) {
@@ -61,9 +78,9 @@ export default function App() {
 
   useEffect(() => {
     if (values === null) return
-    const t = setTimeout(() => doRender(values, overrides), RENDER_DEBOUNCE_MS)
+    const t = setTimeout(() => doRender(values, overrides, settings), RENDER_DEBOUNCE_MS)
     return () => clearTimeout(t)
-  }, [values, overrides, doRender])
+  }, [values, overrides, settings, doRender])
 
   const selected = manifests.find((m) => m.id === selectedId) ?? null
 
@@ -89,39 +106,36 @@ export default function App() {
       <main className="split">
         <section className="pane editor-pane">
           <div className="editor-tabs" role="tablist">
-            <button
-              role="tab"
-              aria-selected={tab === 'values'}
-              className={`editor-tab ${tab === 'values' ? 'active' : ''}`}
-              data-testid="tab-values"
-              onClick={() => setTab('values')}
-            >
-              Values
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'overrides'}
-              className={`editor-tab ${tab === 'overrides' ? 'active' : ''}`}
-              data-testid="tab-overrides"
-              onClick={() => setTab('overrides')}
-            >
-              Overrides
-            </button>
-            {tab === 'overrides' && (
+            {(['values', 'overrides', 'settings'] as const).map((t) => (
               <button
-                className="editor-tab reset"
-                data-testid="reset-overrides"
-                title="Clear the cached overrides"
-                onClick={() => setOverrides(OVERRIDES_SEED)}
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                className={`editor-tab ${tab === t ? 'active' : ''}`}
+                data-testid={`tab-${t}`}
+                onClick={() => setTab(t)}
               >
-                Reset
+                {t[0].toUpperCase() + t.slice(1)}
               </button>
-            )}
+            ))}
+            <button
+              className="editor-tab reset"
+              data-testid="reset-tab"
+              title="Reset this document to its default"
+              onClick={() => {
+                if (tab === 'values') setValues(chart?.defaultValues ?? '')
+                else if (tab === 'overrides') setOverrides(OVERRIDES_SEED)
+                else setSettings(SETTINGS_SEED)
+              }}
+            >
+              Reset
+            </button>
           </div>
           {values !== null && tab === 'values' && (
             <ValuesEditor value={values} onChange={setValues} />
           )}
           {tab === 'overrides' && <ValuesEditor value={overrides} onChange={setOverrides} />}
+          {tab === 'settings' && <ValuesEditor value={settings} onChange={setSettings} />}
         </section>
         <section className="pane manifests-pane">
           <ManifestList manifests={manifests} selectedId={selectedId} onSelect={setSelectedId} />

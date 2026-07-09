@@ -1,0 +1,15 @@
+{{- if .Capabilities.APIVersions.Has "networking.istio.io/v1" }}
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ .Release.Name }}-vs
+spec:
+  hosts:
+    - app.example.com
+  http:
+    - route:
+        - destination:
+            host: {{ .Release.Name }}-app
+            port:
+              number: {{ .Values.service.port }}
+{{- end }}

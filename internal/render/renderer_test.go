@@ -17,7 +17,7 @@ func kinds(ms []Manifest) []string {
 
 func TestRenderDefaults(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("", "")
+	ms, rerr := r.Render("", "", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -36,7 +36,7 @@ func TestRenderDefaults(t *testing.T) {
 
 func TestRenderValueOverride(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("replicaCount: 5\n", "")
+	ms, rerr := r.Render("replicaCount: 5\n", "", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -47,7 +47,7 @@ func TestRenderValueOverride(t *testing.T) {
 
 func TestRenderConditionalManifest(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("configmap:\n  enabled: true\n", "")
+	ms, rerr := r.Render("configmap:\n  enabled: true\n", "", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -62,7 +62,7 @@ func TestRenderConditionalManifest(t *testing.T) {
 
 func TestRenderOverridesWinOverValues(t *testing.T) {
 	r := New(chartPath)
-	ms, rerr := r.Render("replicaCount: 5\n", "replicaCount: 9\n")
+	ms, rerr := r.Render("replicaCount: 5\n", "replicaCount: 9\n", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -74,7 +74,7 @@ func TestRenderOverridesWinOverValues(t *testing.T) {
 func TestRenderOverridesDeepMerge(t *testing.T) {
 	r := New(chartPath)
 	// Override only image.tag; image.repository from base values must survive.
-	ms, rerr := r.Render("", "image:\n  tag: \"2.0\"\n")
+	ms, rerr := r.Render("", "image:\n  tag: \"2.0\"\n", "")
 	if rerr != nil {
 		t.Fatalf("render failed: %v", rerr)
 	}
@@ -85,7 +85,7 @@ func TestRenderOverridesDeepMerge(t *testing.T) {
 
 func TestRenderBadOverridesYAML(t *testing.T) {
 	r := New(chartPath)
-	_, rerr := r.Render("", "replicaCount: [unclosed\n")
+	_, rerr := r.Render("", "replicaCount: [unclosed\n", "")
 	if rerr == nil {
 		t.Fatal("expected a render error for bad overrides YAML")
 	}
@@ -94,9 +94,55 @@ func TestRenderBadOverridesYAML(t *testing.T) {
 	}
 }
 
+func TestRenderSettingsAPIVersions(t *testing.T) {
+	r := New(chartPath)
+	settings := "apiVersions:\n  - networking.istio.io/v1\n"
+	ms, rerr := r.Render("", "", settings)
+	if rerr != nil {
+		t.Fatalf("render failed: %v", rerr)
+	}
+	got := strings.Join(kinds(ms), ",")
+	if got != "Deployment,Service,VirtualService" {
+		t.Fatalf("expected VirtualService gated in by apiVersions, got %s", got)
+	}
+}
+
+func TestRenderSettingsReleaseName(t *testing.T) {
+	r := New(chartPath)
+	ms, rerr := r.Render("", "", "releaseName: custom\nnamespace: istio-system\n")
+	if rerr != nil {
+		t.Fatalf("render failed: %v", rerr)
+	}
+	if ms[0].Name != "custom-app" {
+		t.Fatalf("expected release name applied, got %+v", ms[0])
+	}
+}
+
+func TestRenderSettingsBadKubeVersion(t *testing.T) {
+	r := New(chartPath)
+	_, rerr := r.Render("", "", "kubeVersion: banana\n")
+	if rerr == nil {
+		t.Fatal("expected error for bad kubeVersion")
+	}
+	if !strings.Contains(rerr.Message, "parsing settings") {
+		t.Fatalf("unexpected error message: %s", rerr.Message)
+	}
+}
+
+func TestRenderBadSettingsYAML(t *testing.T) {
+	r := New(chartPath)
+	_, rerr := r.Render("", "", "apiVersions: [unclosed\n")
+	if rerr == nil {
+		t.Fatal("expected error for bad settings YAML")
+	}
+	if !strings.Contains(rerr.Message, "parsing settings") {
+		t.Fatalf("unexpected error message: %s", rerr.Message)
+	}
+}
+
 func TestRenderBadValuesYAML(t *testing.T) {
 	r := New(chartPath)
-	_, rerr := r.Render("replicaCount: [unclosed\n", "")
+	_, rerr := r.Render("replicaCount: [unclosed\n", "", "")
 	if rerr == nil {
 		t.Fatal("expected a render error for bad YAML")
 	}
@@ -108,7 +154,7 @@ func TestRenderBadValuesYAML(t *testing.T) {
 func TestRenderTemplateError(t *testing.T) {
 	r := New(chartPath)
 	// image.tag rendered via required-style failure: nil pointer into missing map key
-	_, rerr := r.Render("image: 42\n", "")
+	_, rerr := r.Render("image: 42\n", "", "")
 	if rerr == nil {
 		t.Fatal("expected a render error for broken template input")
 	}
