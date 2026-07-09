@@ -155,6 +155,7 @@ helm-view/
 
 ## Future Ideas (v2+)
 
+* Serverless static hosting — partially done: `task build-static` builds `web/dist-static`, a fully static site where charts are provided by drag-drop/file-picker (.tgz) and rendered in-browser via a Go WASM build of `internal/render`. Next steps: local-directory handles with live reload (File System Access API), in-browser OCI pulls (needs CORS or a stateless allowlisted proxy).
 * Load charts from OCI registries or chart repo URLs, not just local paths.
 * Side-by-side diff of two values inputs.
 * Shareable permalinks encoding the values.

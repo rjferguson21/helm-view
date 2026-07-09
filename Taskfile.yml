@@ -17,6 +17,13 @@ tasks:
     cmds:
       - cd web && npm run build && npx playwright test
 
+  build-static:
+    desc: Build the serverless static site (in-browser WASM rendering) into web/dist-static
+    cmds:
+      - cd web && npx tsc -b && npx vite build --outDir dist-static --emptyOutDir
+      - GOOS=js GOARCH=wasm go build -o web/dist-static/render.wasm ./cmd/wasm
+      - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/dist-static/
+
   dev:
     desc: Run the Go API (port 8080) and Vite dev server together
     cmds:

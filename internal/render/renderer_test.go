@@ -1,8 +1,11 @@
 package render
 
 import (
+	"os"
 	"strings"
 	"testing"
+
+	"helm.sh/helm/v3/pkg/chart/loader"
 )
 
 const chartPath = "../../testdata/simple-chart"
@@ -160,6 +163,30 @@ func TestRenderTemplateError(t *testing.T) {
 	}
 	if rerr.Template == "" {
 		t.Fatalf("expected a template path in error, got: %+v", rerr)
+	}
+}
+
+func TestRenderChartFromArchive(t *testing.T) {
+	f, err := os.Open("../../testdata/simple-chart-0.1.0.tgz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	chrt, err := loader.LoadArchive(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := InfoFromChart(chrt, "simple-chart-0.1.0.tgz")
+	if info.Name != "simple-chart" || !strings.Contains(info.DefaultValues, "# Number of replicas") {
+		t.Fatalf("unexpected archive chart info: %+v", info)
+	}
+	ms, rerr := RenderChart(chrt, "configmap:\n  enabled: true\n", "", "", "release-name", "default")
+	if rerr != nil {
+		t.Fatalf("render failed: %v", rerr)
+	}
+	got := strings.Join(kinds(ms), ",")
+	if got != "ConfigMap,Deployment,Service" {
+		t.Fatalf("expected ConfigMap,Deployment,Service, got %s", got)
 	}
 }
 

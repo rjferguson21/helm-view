@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/chartutil"
 	"helm.sh/helm/v3/pkg/engine"
@@ -62,26 +63,32 @@ func (r *Renderer) Info(seedValuesFile string) (*ChartInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw := ""
+	info := InfoFromChart(chrt, r.ChartPath)
 	if seedValuesFile != "" {
 		b, err := os.ReadFile(seedValuesFile)
 		if err != nil {
 			return nil, err
 		}
-		raw = string(b)
-	} else {
-		for _, f := range chrt.Raw {
-			if f.Name == chartutil.ValuesfileName {
-				raw = string(f.Data)
-			}
+		info.DefaultValues = string(b)
+	}
+	return info, nil
+}
+
+// InfoFromChart builds ChartInfo from an already-loaded chart, preserving the
+// raw values.yaml (comments included).
+func InfoFromChart(chrt *chart.Chart, path string) *ChartInfo {
+	raw := ""
+	for _, f := range chrt.Raw {
+		if f.Name == chartutil.ValuesfileName {
+			raw = string(f.Data)
 		}
 	}
 	return &ChartInfo{
 		Name:          chrt.Metadata.Name,
 		Version:       chrt.Metadata.Version,
-		Path:          r.ChartPath,
+		Path:          path,
 		DefaultValues: raw,
-	}, nil
+	}
 }
 
 // Options mirror helm template flags and are supplied as a YAML document.
@@ -108,20 +115,26 @@ func parseOptions(settingsYAML string) (Options, *Error) {
 // `helm template -f <values> -f <overrides>`. settingsYAML supplies template
 // flags (see Options); empty fields fall back to the Renderer defaults.
 func (r *Renderer) Render(valuesYAML, overridesYAML, settingsYAML string) ([]Manifest, *Error) {
+	chrt, err := loader.Load(r.ChartPath)
+	if err != nil {
+		return nil, &Error{Message: fmt.Sprintf("loading chart: %v", err)}
+	}
+	return RenderChart(chrt, valuesYAML, overridesYAML, settingsYAML, r.ReleaseName, r.Namespace)
+}
+
+// RenderChart renders an already-loaded chart. It is the shared core used by
+// both the disk-backed Renderer and the WASM build (which loads charts from
+// in-memory archive bytes).
+func RenderChart(chrt *chart.Chart, valuesYAML, overridesYAML, settingsYAML, defaultReleaseName, defaultNamespace string) ([]Manifest, *Error) {
 	opts, perr := parseOptions(settingsYAML)
 	if perr != nil {
 		return nil, perr
 	}
 	if opts.ReleaseName == "" {
-		opts.ReleaseName = r.ReleaseName
+		opts.ReleaseName = defaultReleaseName
 	}
 	if opts.Namespace == "" {
-		opts.Namespace = r.Namespace
-	}
-
-	chrt, err := loader.Load(r.ChartPath)
-	if err != nil {
-		return nil, &Error{Message: fmt.Sprintf("loading chart: %v", err)}
+		opts.Namespace = defaultNamespace
 	}
 
 	baseVals, err := chartutil.ReadValues([]byte(valuesYAML))
