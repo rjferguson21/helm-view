@@ -12,6 +12,9 @@ const OVERRIDES_SEED = `# Override values layered on top of the Values tab,
 
 type EditorTab = 'values' | 'overrides'
 
+// Overrides are cached per chart so they survive page reloads.
+const overridesKey = (chartPath: string) => `helm-view:overrides:${chartPath}`
+
 export default function App() {
   const [chart, setChart] = useState<ChartInfo | null>(null)
   const [values, setValues] = useState<string | null>(null)
@@ -28,9 +31,16 @@ export default function App() {
       .then((info) => {
         setChart(info)
         setValues(info.defaultValues)
+        const cached = localStorage.getItem(overridesKey(info.path))
+        if (cached !== null) setOverrides(cached)
       })
       .catch((e) => setError({ message: String(e) }))
   }, [])
+
+  useEffect(() => {
+    if (!chart) return
+    localStorage.setItem(overridesKey(chart.path), overrides)
+  }, [chart, overrides])
 
   const doRender = useCallback(async (vals: string, ovr: string) => {
     const mySeq = ++seq.current
@@ -97,6 +107,16 @@ export default function App() {
             >
               Overrides
             </button>
+            {tab === 'overrides' && (
+              <button
+                className="editor-tab reset"
+                data-testid="reset-overrides"
+                title="Clear the cached overrides"
+                onClick={() => setOverrides(OVERRIDES_SEED)}
+              >
+                Reset
+              </button>
+            )}
           </div>
           {values !== null && tab === 'values' && (
             <ValuesEditor value={values} onChange={setValues} />

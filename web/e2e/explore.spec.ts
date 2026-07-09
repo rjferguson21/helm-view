@@ -53,6 +53,31 @@ test('override values layer on top of the default values', async ({ page }) => {
   await expect(editor.getByText('enabled: false')).toBeVisible()
 })
 
+test('override values are cached across page reloads', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+
+  await page.getByTestId('tab-overrides').click()
+  const editor = page.getByTestId('values-editor')
+  await editor.locator('.monaco-editor').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('configmap:\n  enabled: true')
+  await expect(page.getByTestId(CONFIGMAP_ROW)).toBeVisible()
+
+  // Reload: the cached overrides are restored and still applied to the render.
+  await page.reload()
+  await expect(page.getByTestId(CONFIGMAP_ROW)).toBeVisible()
+  await page.getByTestId('tab-overrides').click()
+  await expect(editor.getByText('enabled: true')).toBeVisible()
+
+  // Reset clears the cache: the ConfigMap disappears and stays gone on reload.
+  await page.getByTestId('reset-overrides').click()
+  await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
+  await page.reload()
+  await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()
+  await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
+})
+
 test('invalid values show an error and keep the last good render', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId(DEPLOYMENT_ROW)).toBeVisible()

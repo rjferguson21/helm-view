@@ -95,6 +95,11 @@ body,
   border-bottom-color: #0a84d0;
 }
 
+.editor-tab.reset {
+  margin-left: auto;
+  color: #c9a94a;
+}
+
 .values-editor {
   flex: 1;
   min-height: 0;
