@@ -14,7 +14,7 @@ export default function ValuesEditor({ value, onChange }: Props) {
         onChange={(v) => onChange(v ?? '')}
         options={{
           minimap: { enabled: false },
-          fontSize: 13,
+          fontSize: 14,
           scrollBeyondLastLine: false,
           autoIndent: 'none',
           tabSize: 2,

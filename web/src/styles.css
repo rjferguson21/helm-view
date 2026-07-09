@@ -2,6 +2,11 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Slightly larger than the 16px browser default; all rem sizes scale with it. */
+  font-size: 17px;
+}
+
 html,
 body,
 #root {

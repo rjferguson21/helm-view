@@ -24,7 +24,7 @@ export default function ManifestViewer({ manifest, onClose }: Props) {
         options={{
           readOnly: true,
           minimap: { enabled: false },
-          fontSize: 13,
+          fontSize: 14,
           scrollBeyondLastLine: false,
         }}
         theme="vs-dark"
