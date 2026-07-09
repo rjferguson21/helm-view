@@ -178,6 +178,36 @@ body,
   animation: manifest-pulse 1.4s ease-out;
 }
 
+/* Newly added manifests fade in. */
+@keyframes manifest-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.manifest-row.added {
+  animation: manifest-fade-in 0.6s ease-out;
+}
+
+/* Removed manifests linger as non-interactive ghosts while fading out;
+   forwards keeps them invisible until the state drops them from the list. */
+@keyframes manifest-fade-out {
+  to {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+
+.manifest-row.ghost {
+  pointer-events: none;
+  animation: manifest-fade-out 1.2s ease-in forwards;
+}
+
 .manifest-ns {
   color: #888;
   font-size: 0.8rem;
