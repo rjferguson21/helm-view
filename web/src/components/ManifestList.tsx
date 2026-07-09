@@ -27,7 +27,11 @@ export default function ManifestList({
       {manifests.length === 0 && <div className="empty">No manifests rendered</div>}
       {[...byKind.entries()].map(([kind, items]) => (
         <div className="kind-group" key={kind}>
-          <div className="kind-header">
+          <div
+            className="kind-header"
+            data-testid={`kind-${kind}`}
+            title={[...new Set(items.map((m) => m.apiVersion))].join(', ')}
+          >
             {kind} <span className="count">{items.length}</span>
           </div>
           {items.map((m) => {
@@ -42,9 +46,7 @@ export default function ManifestList({
                 onClick={() => onSelect(m.id)}
                 title={m.source}
               >
-                <span className="manifest-name" title={m.apiVersion}>
-                  {m.name}
-                </span>
+                <span className="manifest-name">{m.name}</span>
                 {m.namespace && <span className="manifest-ns">{m.namespace}</span>}
               </button>
             )
