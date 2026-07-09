@@ -42,7 +42,9 @@ export default function ManifestList({
                 onClick={() => onSelect(m.id)}
                 title={m.source}
               >
-                <span className="manifest-name">{m.name}</span>
+                <span className="manifest-name" title={m.apiVersion}>
+                  {m.name}
+                </span>
                 {m.namespace && <span className="manifest-ns">{m.namespace}</span>}
               </button>
             )

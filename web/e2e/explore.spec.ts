@@ -13,6 +13,12 @@ test('editing values re-renders the manifest list', async ({ page }) => {
   await expect(page.getByTestId(CONFIGMAP_ROW)).not.toBeVisible()
   await expect(page.getByText('2 manifests')).toBeVisible()
 
+  // Resource names carry the full apiVersion as a tooltip.
+  await expect(page.getByTestId(DEPLOYMENT_ROW).locator('.manifest-name')).toHaveAttribute(
+    'title',
+    'apps/v1',
+  )
+
   // Edit the values: flip configmap.enabled from false to true in the Monaco
   // editor by double-clicking the word "false" and typing over the selection.
   const editor = page.getByTestId('values-editor')
