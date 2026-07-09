@@ -19,10 +19,14 @@ tasks:
 
   build-static:
     desc: Build the serverless static site (in-browser WASM rendering) into web/dist-static
+    vars:
+      BASE: '{{.BASE | default "/"}}'
     cmds:
-      - cd web && npx tsc -b && npx vite build --outDir dist-static --emptyOutDir
-      - GOOS=js GOARCH=wasm go build -o web/dist-static/render.wasm ./cmd/wasm
+      - cd web && npx tsc -b && npx vite build --outDir dist-static --emptyOutDir --base {{.BASE}}
+      - GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o web/dist-static/render.wasm ./cmd/wasm
+      - gzip -9 -f web/dist-static/render.wasm
       - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/dist-static/
+      - touch web/dist-static/.nojekyll
 
   dev:
     desc: Run the Go API (port 8080) and Vite dev server together

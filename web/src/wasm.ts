@@ -32,7 +32,20 @@ export function loadWasm(): Promise<void> {
         window.__helmViewReady = resolve
       })
       const go = new window.Go()
-      const result = await WebAssembly.instantiateStreaming(fetch('render.wasm'), go.importObject)
+      // The module ships gzipped (static hosts like GitHub Pages don't
+      // compress .wasm). Some servers send it with Content-Encoding: gzip
+      // (browser already decompressed it), others as opaque bytes — sniff the
+      // gzip magic number and only decompress when the body is still packed.
+      const resp = await fetch('render.wasm.gz')
+      if (!resp.ok) throw new Error(`fetching render.wasm.gz: ${resp.status}`)
+      let buf = await resp.arrayBuffer()
+      const head = new Uint8Array(buf, 0, 2)
+      if (head[0] === 0x1f && head[1] === 0x8b) {
+        buf = await new Response(
+          new Response(buf).body!.pipeThrough(new DecompressionStream('gzip')),
+        ).arrayBuffer()
+      }
+      const result = await WebAssembly.instantiate(buf, go.importObject)
       void go.run(result.instance) // runs forever; readiness is signalled via callback
       await ready
     })()
